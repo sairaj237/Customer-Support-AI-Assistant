@@ -1,11 +1,19 @@
 "use client";
 
+import ReactMarkdown from "react-markdown";
+
 import { useState, useRef, useEffect } from "react";
-import { Send, Bot, User, AlertCircle, RefreshCw } from "lucide-react";
+import { Send, Bot, User, AlertCircle, RefreshCw, ExternalLink } from "lucide-react";
+
+interface Citation {
+  title: string;
+  urls: string[];
+}
 
 type Message = {
   role: "user" | "assistant";
   content: string;
+  citations?: Citation[];
 };
 
 export default function Home() {
@@ -47,7 +55,7 @@ export default function Home() {
       });
 
       const data = await response.json();
-      
+
       if (data.conversationId && !conversationId) {
         setConversationId(data.conversationId);
       }
@@ -58,7 +66,11 @@ export default function Home() {
 
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: data.message },
+        {
+          role: "assistant",
+          content: data.message,
+          citations: data.citations ?? [],
+        },
       ]);
     } catch (error) {
       console.error("Error sending message:", error);
@@ -80,17 +92,17 @@ export default function Home() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center p-4 bg-gray-50">
       <div className="w-full max-w-2xl bg-white rounded-2xl shadow-xl overflow-hidden flex flex-col h-[80vh]">
-        
+
         {/* Header */}
         <div className="bg-blue-600 p-4 text-white flex justify-between items-center shadow-md z-10">
           <div>
             <h1 className="font-bold text-lg flex items-center gap-2">
               <Bot className="w-6 h-6" />
-              TechFlow Support
+              Support Assistant
             </h1>
             <p className="text-blue-200 text-sm">AI Assistant with Human Handoff</p>
           </div>
-          <button 
+          <button
             onClick={handleReset}
             className="p-2 hover:bg-blue-700 rounded-full transition-colors flex items-center gap-2 text-sm"
             title="Start new conversation"
@@ -106,23 +118,60 @@ export default function Home() {
               key={index}
               className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
             >
-              <div
-                className={`max-w-[80%] rounded-2xl px-4 py-3 ${
-                  m.role === "user"
-                    ? "bg-blue-600 text-white rounded-tr-sm"
-                    : "bg-white border border-gray-200 text-gray-800 rounded-tl-sm shadow-sm"
-                }`}
-              >
-                <div className="flex items-center gap-2 mb-1 opacity-70">
-                   {m.role === "user" ? <User className="w-3 h-3" /> : <Bot className="w-3 h-3" />}
-                   <span className="text-xs font-medium uppercase tracking-wider">
-                     {m.role}
-                   </span>
+              <div className="flex flex-col gap-1 max-w-[80%]">
+                <div
+                  className={`rounded-2xl px-4 py-3 ${
+                    m.role === "user"
+                      ? "bg-blue-600 text-white rounded-tr-sm"
+                      : "bg-white border border-gray-200 text-gray-800 rounded-tl-sm shadow-sm"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 mb-1 opacity-70">
+                    {m.role === "user" ? <User className="w-3 h-3" /> : <Bot className="w-3 h-3" />}
+                    <span className="text-xs font-medium uppercase tracking-wider">
+                      {m.role}
+                    </span>
+                  </div>
+                  <ReactMarkdown
+                    components={{
+                      p: ({ children }) => <p className="text-sm leading-relaxed mb-2 last:mb-0">{children}</p>,
+                      strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+                      ol: ({ children }) => <ol className="list-decimal list-outside pl-4 text-sm space-y-1 mb-2">{children}</ol>,
+                      ul: ({ children }) => <ul className="list-disc list-outside pl-4 text-sm space-y-1 mb-2">{children}</ul>,
+                      li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+                      a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer" className="underline hover:opacity-80">{children}</a>,
+                    }}
+                  >
+                    {m.content}
+                  </ReactMarkdown>
                 </div>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed">{m.content}</p>
+
+                {/* Citations */}
+                {m.role === "assistant" &&
+                  m.citations &&
+                  m.citations.some((c) => c.urls.length > 0) && (
+                    <div className="bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 text-xs text-blue-700 space-y-1">
+                      <p className="font-semibold text-blue-500 uppercase tracking-wide text-[10px]">Sources</p>
+                      {m.citations.flatMap((c) =>
+                        c.urls.map((url, i) => (
+                          <a
+                            key={`${c.title}-${i}`}
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1 hover:text-blue-900 hover:underline break-all"
+                          >
+                            <ExternalLink className="w-3 h-3 flex-shrink-0" />
+                            {url}
+                          </a>
+                        ))
+                      )}
+                    </div>
+                  )}
               </div>
             </div>
           ))}
+
           {isLoading && (
             <div className="flex justify-start">
               <div className="bg-white border border-gray-200 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm">

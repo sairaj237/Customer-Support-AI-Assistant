@@ -3,24 +3,27 @@ import { generateText } from 'ai';
 import { supabase } from '@/lib/supabase';
 import { triggerEscalationWebhook } from '@/lib/n8n';
 import { classifyTicket, shouldEscalate } from '@/lib/classifier';
+import { retrieveContext } from '@/lib/retrieval';
 
 const openrouter = createOpenAI({
   baseURL: 'https://openrouter.ai/api/v1',
   apiKey: process.env.OPENROUTER_API_KEY,
 });
 
-// Simple knowledge base for the demo
-const KNOWLEDGE_BASE = `
-You are a helpful customer support AI for a SaaS product called "TechFlow".
-Here is some information you know:
-- TechFlow is a project management tool.
-- Pricing: Basic is $10/mo, Pro is $25/mo, Enterprise is custom.
-- Password resets: Users can reset passwords at techflow.com/reset. If they don't receive an email, they should check spam, or we might need to manually verify their account.
-- Operating hours: Support is available 24/7 via AI, human agents available 9 AM - 5 PM EST Monday-Friday.
-- API limits: 1000 requests per minute on Pro.
+// Fallback used only when the knowledge base is empty or unreachable
+const FALLBACK_KNOWLEDGE = `No knowledge base content is currently available. Let the customer know you are unable to find relevant information and suggest they contact support directly.`;
 
-If you don't know the answer, or if the user is frustrated, or if it requires manual human intervention (like checking an account or resolving a bug), you MUST be escalated.
-`;
+function buildSystemPrompt(context: string): string {
+  const knowledgeSection = context.trim()
+    ? `Use the following knowledge base excerpts to answer the customer's question:\n\n${context}`
+    : FALLBACK_KNOWLEDGE.trim();
+
+  return `You are a helpful customer support AI assistant.
+
+${knowledgeSection}
+
+Answer based only on the information provided above. If the answer is not covered, say so honestly. If the issue requires manual human intervention (such as account access, billing disputes, or unresolved bugs), indicate that escalation is needed.`;
+}
 
 export async function POST(req: Request) {
   try {
@@ -98,9 +101,10 @@ export async function POST(req: Request) {
     }
 
     // 5. Generate AI Response if no escalation
+    const { context, citations } = await retrieveContext(latestMessage);
     const { text: aiResponse } = await generateText({
       model: openrouter('openrouter/auto:free'),
-      system: KNOWLEDGE_BASE,
+      system: buildSystemPrompt(context),
       messages: messages,
     });
 
@@ -128,6 +132,7 @@ export async function POST(req: Request) {
 
     return Response.json({
         message: aiResponse,
+        citations,
         conversationId: currentConversationId,
         escalated: false
     });

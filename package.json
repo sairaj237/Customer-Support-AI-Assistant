@@ -17,6 +17,7 @@
     "openai": "^7.4.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
+    "react-markdown": "^10.1.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -25,9 +26,11 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitest/coverage-v8": "^2.1.9",
+    "dotenv": "^18.0.10",
     "eslint": "^9",
     "eslint-config-next": "16.3.0",
     "fast-check": "^4.10.2",
+    "supabase": "^3.5.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^2.1.9"
