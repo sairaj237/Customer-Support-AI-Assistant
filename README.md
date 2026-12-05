@@ -57,7 +57,7 @@ Two Edge Functions handle the RAG pipeline — `process-document` for ingestion 
    - **Headers:** `Authorization: Bearer <your-anon-key>`
 
 ### 4. Upload Company Documents
-Go to **Supabase Dashboard → Storage → documents** and upload any `.pdf`, `.txt`, or `.md` file. The `process-document` Edge Function triggers automatically, extracts text and hyperlinks, chunks the content, embeds it, and stores vectors in `knowledge_base`. Monitor progress in the `documents` table (`pending → processing → done`).
+Go to **Supabase Dashboard → Storage → documents** and upload any `.pdf`, `.txt`, or `.md` file.
 
 > **Tip:** Upload one document at a time and wait for `done` before uploading the next. The `gte-small` model takes a few seconds to warm up on cold starts and concurrent uploads may time out.
 
@@ -82,14 +82,6 @@ Go to **Supabase Dashboard → Storage → documents** and upload any `.pdf`, `.
 3. `shouldEscalate()` checks: `escalationProbability >= 0.7` OR `urgencyScore >= 4` OR `sentimentScore >= 1.5`
 4. **Escalation path:** updates conversation status, inserts enriched escalation record, fires n8n webhook
 5. **Normal path:** calls `retrieve` Edge Function → embeds query with `gte-small` → pgvector cosine similarity returns top-3 chunks → chunks injected into LLM system prompt → AI response generated, saved, and returned with citations
-
-**Document ingestion (outside the chat flow):**
-1. File uploaded to `documents` Storage bucket via Supabase Dashboard
-2. Storage webhook fires the `process-document` Edge Function
-3. Edge Function downloads the file, extracts plain text and hyperlink annotations via `unpdf`
-4. Text is split into ~500-char overlapping chunks
-5. Each chunk is embedded with `gte-small` via `Supabase.ai.Session`
-6. Chunks inserted into `knowledge_base` with their links; `documents` row updated to `done`
 
 If the Jev API is down, a safe fallback is used (`department: general`, urgency 3, sentiment 1, escalation 0.5) — all below escalation thresholds. If the `retrieve` function returns no chunks, the LLM falls back to a generic response.
 
