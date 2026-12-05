@@ -84,6 +84,3 @@ Go to **Supabase Dashboard → Storage → documents** and upload any `.pdf`, `.
 5. **Normal path:** calls `retrieve` Edge Function → embeds query with `gte-small` → pgvector cosine similarity returns top-3 chunks → chunks injected into LLM system prompt → AI response generated, saved, and returned with citations
 
 If the Jev API is down, a safe fallback is used (`department: general`, urgency 3, sentiment 1, escalation 0.5) — all below escalation thresholds. If the `retrieve` function returns no chunks, the LLM falls back to a generic response.
-
-***REMOVED***
-
